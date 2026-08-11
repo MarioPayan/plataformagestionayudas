@@ -1,0 +1,148 @@
+// Plataforma para la Gestión de Ayudas
+// Modelo pensado para cruzar, por cada punto del mapa (Location):
+//   - lo que se NECESITA (AidRequest + RequestItem / monto en COP)
+//   - lo que se ha COMPROMETIDO (Contribution + ContributionItem)
+//   - lo que se ha ENTREGADO (Contribution con estado ENTREGADO)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Punto en el mapa que necesita ayuda. Es la llave que correlaciona
+/// solicitudes y aportes (artículos y dinero).
+model Location {
+  id         String   @id @default(cuid())
+  name       String
+  reference  String?
+  lat        Float
+  lng        Float
+  createdAt  DateTime @default(now())
+
+  requests      AidRequest[]
+  contributions Contribution[]
+
+  @@index([lat, lng])
+}
+
+/// Solicitud creada desde el flujo "Necesito ayuda".
+model AidRequest {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  /// ARTICULOS | DINERO
+  type String
+
+  // --- Solo para type = DINERO ---
+  amountCop Int?
+  bankInfo  String?
+
+  // --- Datos de contacto (obligatorios en el flujo de dinero) ---
+  contactName  String?
+  phoneCountry String?
+  phoneNumber  String?
+  contactEmail String?
+
+  createdAt DateTime @default(now())
+
+  items RequestItem[]
+
+  @@index([locationId])
+  @@index([type])
+}
+
+/// Una fila de la tabla de artículos solicitados.
+model RequestItem {
+  id        String     @id @default(cuid())
+  requestId String
+  request   AidRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  /// Llave del catálogo (ej. "agua") u "OTRO"
+  itemKey    String
+  /// Nombre libre cuando itemKey = "OTRO"
+  customName String?
+  /// Llave normalizada usada para cruzar necesidad / compromiso / entrega
+  matchKey   String
+  quantity   Int
+  /// UNIDADES | KILOGRAMOS
+  unit        String
+  description String?
+
+  @@index([requestId])
+  @@index([matchKey, unit])
+}
+
+/// Aporte creado desde el flujo "Quiero ayudar".
+/// Se guarda antes del registro; `claimToken` permite asociarlo al usuario
+/// cuando este inicia sesión o se registra.
+model Contribution {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  /// ARTICULOS | DINERO
+  type String
+  /// COMPROMETIDO | ENTREGADO
+  status String @default("COMPROMETIDO")
+
+  /// Solo para type = DINERO
+  amountCop Int?
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  claimToken  String    @unique
+  createdAt   DateTime  @default(now())
+  deliveredAt DateTime?
+
+  items ContributionItem[]
+
+  @@index([locationId])
+  @@index([userId])
+  @@index([status])
+}
+
+/// Una fila de la tabla "¿Qué me comprometo a entregar?".
+model ContributionItem {
+  id             String       @id @default(cuid())
+  contributionId String
+  contribution   Contribution @relation(fields: [contributionId], references: [id], onDelete: Cascade)
+
+  itemKey    String
+  customName String?
+  matchKey   String
+  quantity   Int
+  unit       String
+
+  @@index([contributionId])
+  @@index([matchKey, unit])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  image     String?
+  /// google | email
+  provider  String   @default("google")
+  createdAt DateTime @default(now())
+
+  contributions Contribution[]
+  sessions      Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
