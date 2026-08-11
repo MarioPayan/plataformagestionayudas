@@ -17,6 +17,17 @@ export const viewport: Viewport = {
 
 const WHATSAPP_URL = "https://wa.me/573012712450";
 
+/**
+ * Oculta el botón "Entrar" del encabezado. Se apagó antes del lanzamiento
+ * porque invitaba a crear una cuenta sin explicar para qué sirve, y las
+ * cuentas todavía no aportan nada a quien solo quiere ver el mapa.
+ *
+ * Ponlo en `true` para volver a mostrarlo. Quien ya tenga sesión abierta
+ * sigue viendo "Mi perfil" en cualquier caso, y /entrar sigue existiendo
+ * para el flujo de seguimiento de aportes.
+ */
+const MOSTRAR_BOTON_ENTRAR = false;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
 
@@ -43,7 +54,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
 
             <nav className="ml-auto flex items-center gap-3 text-sm">
-              <Link href="/quiero-ayudar" className="hidden text-white/85 hover:text-white sm:block">
+              {/* En móvil se ocultaba para dejarle el espacio a "Entrar". Con el
+                  botón apagado sería el único enlace del encabezado, así que se
+                  muestra siempre. */}
+              <Link
+                href="/quiero-ayudar"
+                className={`text-white/85 hover:text-white ${
+                  MOSTRAR_BOTON_ENTRAR ? "hidden sm:block" : "block"
+                }`}
+              >
                 Ver el mapa
               </Link>
               {user ? (
@@ -53,14 +72,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 >
                   Mi perfil
                 </Link>
-              ) : (
+              ) : MOSTRAR_BOTON_ENTRAR ? (
                 <Link
                   href="/entrar"
                   className="rounded-full bg-white/12 px-3 py-1.5 font-semibold text-white hover:bg-white/20"
                 >
                   Entrar
                 </Link>
-              )}
+              ) : null}
             </nav>
           </div>
         </header>
