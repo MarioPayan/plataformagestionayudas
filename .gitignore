@@ -48,4 +48,7 @@ next-env.d.ts
 /Claude Setup.exe
 /*.bundle
 
+# configuración local de herramientas (rutas propias de cada máquina)
+/.claude
+
 !.env.example
