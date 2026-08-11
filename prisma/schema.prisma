@@ -9,8 +9,13 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
+  // Conexión agrupada (PgBouncer, puerto 6543). La usan las funciones
+  // serverless, que abren muchas conexiones cortas.
+  url       = env("DATABASE_URL")
+  // Conexión directa (puerto 5432). PgBouncer en modo transacción no soporta
+  // el DDL de las migraciones, así que `prisma migrate` necesita esta.
+  directUrl = env("DIRECT_URL")
 }
 
 /// Punto en el mapa que necesita ayuda. Es la llave que correlaciona
