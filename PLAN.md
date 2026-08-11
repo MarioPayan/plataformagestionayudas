@@ -1,5 +1,60 @@
 # Plan: publicar la plataforma como sitio estático en GitHub Pages
 
+> ## ⚠️ Descartado — no se ejecutó
+>
+> **Fecha de la decisión:** 11 de agosto de 2026
+> **En su lugar:** se desplegó la plataforma completa (con backend) en Vercel +
+> Postgres en Supabase.
+>
+> ### Por qué
+>
+> El plan proponía llegar a la versión completa en dos pasos: primero el sitio
+> estático, después recuperar el servidor. Al revisar el código, el paso
+> intermedio resultó **más caro que el destino final**.
+>
+> De las cinco fases, cuatro son trabajo que habría que deshacer: reescribir
+> `aggregate.ts` para leer de `data.ts`, cambiar los `fetch` de `HelpFlow.tsx`
+> por importaciones, el `basePath` de Pages y el workflow de Actions. Lo único
+> reutilizable sería `data.ts`, que duplica un `prisma/seed.ts` que ya existe.
+>
+> Y lo que se desmontaba era la parte barata: el backend completo son ~300
+> líneas de rutas API, 109 de `auth.ts` y 119 de schema. Las ~2000 líneas caras
+> —flujos, mapa, editores— nunca fueron el obstáculo para desplegar.
+>
+> Desplegar en Vercel costó lo mismo que habrían costado las cinco fases, y
+> conservó el 100% de la funcionalidad.
+>
+> ### El riesgo que pesó más
+>
+> No era "nunca volver": el código sobrevive en git. Era la **deriva**. Si el
+> sitio estático vivía un par de meses, la interfaz iba a evolucionar, y las
+> rutas API recuperadas del historial habrían quedado escritas contra una
+> versión de `HelpFlow` y `NeedHelpFlow` que ya no existiría. El código en git
+> no se pudre, pero se desincroniza.
+>
+> ### Correcciones a lo que dice más abajo
+>
+> - La sección [Cómo recuperar las funciones completas](#cómo-recuperar-las-funciones-completas)
+>   dice que migrar a Postgres es *"una línea de configuración"*. No lo es: el
+>   `migration.sql` estaba generado para SQLite (`REAL`, `DATETIME`), y hubo que
+>   regenerarlo para Postgres (`DOUBLE PRECISION`, `TIMESTAMP(3)`). También hizo
+>   falta un `directUrl` en el schema, porque el pooler de Supabase no soporta
+>   el DDL de las migraciones.
+> - El plan apunta a `mariopayan.github.io`; este repositorio es
+>   `Nacho-col/plataformagestionayudas1`. El `basePath` de la Fase 4 habría
+>   provocado 404 en todos los CSS y JS.
+>
+> ### Lo que sigue vigente
+>
+> La sección [Riesgos a revisar antes de publicar](#riesgos-a-revisar-antes-de-publicar)
+> aplica igual con servidor: `/api/locations/[id]` devuelve `bankInfo`,
+> `contactName`, `contactPhone` y `contactEmail` sin autenticación. **Decisión
+> del equipo: estos datos serán públicos de forma deliberada.**
+>
+> El resto del documento se conserva sin cambios, como registro del análisis.
+
+---
+
 **Estado:** propuesta, pendiente de aprobación
 **Objetivo:** tener la plataforma en línea hoy, sin base de datos ni servidor, en
 `https://mariopayan.github.io/plataformagestionayudas`.

@@ -44,4 +44,8 @@ next-env.d.ts
 /prisma/*.db
 /prisma/*.db-journal
 
+# archivos sueltos en la carpeta de trabajo, ajenos al proyecto
+/Claude Setup.exe
+/*.bundle
+
 !.env.example
