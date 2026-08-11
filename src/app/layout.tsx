@@ -15,7 +15,8 @@ export const viewport: Viewport = {
   themeColor: "#183654",
 };
 
-const WHATSAPP_URL = "https://wa.me/573012712450";
+/** Formulario para recoger retroalimentación sobre la plataforma. */
+const FEEDBACK_FORM_URL = "https://forms.gle/QkHC9Qb1UeogDfT66";
 
 /**
  * Oculta el botón "Entrar" del encabezado. Se apagó antes del lanzamiento
@@ -89,14 +90,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <footer className="mt-10 bg-brand-dark text-white">
           <div className="mx-auto w-full max-w-6xl space-y-3 px-4 py-7 sm:px-6">
             <p className="text-sm sm:text-base">
-              ¿Tienes ideas para mejorar? Contáctanos a{" "}
+              ¿Tienes ideas para mejorar? Cuéntanos en{" "}
               <a
-                href={WHATSAPP_URL}
+                href={FEEDBACK_FORM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold text-brand-yellow underline decoration-2 underline-offset-2 hover:text-white"
               >
-                WhatsApp
+                este formulario
               </a>
               .
             </p>
