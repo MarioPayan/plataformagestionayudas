@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
-import type { MapCanvasProps } from "./types";
+import PlaceSearch from "./PlaceSearch";
+import type { MapCanvasProps, MapFocus } from "./types";
 
 const GoogleMapCanvas = dynamic(() => import("./GoogleMapCanvas"), {
   ssr: false,
@@ -28,15 +29,31 @@ export default function MapView(props: MapCanvasProps & { className?: string }) 
   const [googleFailed, setGoogleFailed] = useState(false);
   const handleFailure = useCallback(() => setGoogleFailed(true), []);
 
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const [foundPlace, setFoundPlace] = useState<string | null>(null);
+
   const useGoogle = hasGoogleKey && !googleFailed;
 
+  const goToPlace = useCallback((place: { lat: number; lng: number; name: string }) => {
+    setFocus({ lat: place.lat, lng: place.lng, zoom: 15, nonce: Date.now() });
+    setFoundPlace(place.name);
+  }, []);
+
   return (
-    <div className={className}>
-      <div className="relative h-full w-full overflow-hidden rounded-xl border border-line bg-[#dfe8ef]">
+    <div className={className ? `${className} flex flex-col gap-2` : "flex flex-col gap-2"}>
+      <PlaceSearch onPick={goToPlace} />
+
+      {foundPlace && (
+        <p className="rounded-lg bg-brand-blue/10 px-3 py-1.5 text-xs text-brand-dark">
+          📍 El mapa está en <strong>{foundPlace}</strong>. Ajusta el zoom y toca el punto exacto.
+        </p>
+      )}
+
+      <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-[#dfe8ef]">
         {useGoogle ? (
-          <GoogleMapCanvas {...canvasProps} onFailure={handleFailure} />
+          <GoogleMapCanvas {...canvasProps} focus={focus} onFailure={handleFailure} />
         ) : (
-          <LeafletMapCanvas {...canvasProps} />
+          <LeafletMapCanvas {...canvasProps} focus={focus} />
         )}
 
         <div className="pointer-events-none absolute bottom-2 left-2 z-[500] flex flex-wrap gap-2 text-[11px] font-semibold">

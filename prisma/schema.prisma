@@ -21,17 +21,58 @@ datasource db {
 /// Punto en el mapa que necesita ayuda. Es la llave que correlaciona
 /// solicitudes y aportes (artículos y dinero).
 model Location {
-  id         String   @id @default(cuid())
-  name       String
-  reference  String?
-  lat        Float
-  lng        Float
-  createdAt  DateTime @default(now())
+  id        String @id @default(cuid())
+  name      String
+  reference String?
+  /// Nombre y teléfono de quien recibe las ayudas en este punto.
+  contactInfo String?
+  lat         Float
+  lng         Float
+  createdAt   DateTime  @default(now())
+  /// Queda en null para los puntos creados antes de existir la edición.
+  updatedAt   DateTime? @updatedAt
 
   requests      AidRequest[]
   contributions Contribution[]
+  items         LocationItem[]
 
   @@index([lat, lng])
+}
+
+/// Estado real de cada artículo en un punto: lo que se necesita, lo que se ha
+/// conseguido y lo que se ha entregado.
+///
+/// Es la tabla que se ve en "Quiero ayudar" y la que se edita con el código de
+/// actualización. Las solicitudes (AidRequest) siguen guardándose como
+/// historial y suman aquí al crearse, pero a partir de ese momento esta tabla
+/// manda: así quien coordina puede corregir las cifras sin pelear con sumas
+/// automáticas.
+model LocationItem {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  /// Llave del catálogo (ej. "agua") u "OTRO"
+  itemKey String
+  /// Nombre libre cuando itemKey = "OTRO"
+  customName String?
+  /// Llave normalizada; junto con la unidad identifica la fila
+  matchKey String
+  /// UNIDADES | KILOGRAMOS
+  unit String
+
+  needed    Int @default(0)
+  obtained  Int @default(0)
+  delivered Int @default(0)
+
+  /// Descripción de lo conseguido o entregado (opcional).
+  note String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([locationId, matchKey, unit])
+  @@index([locationId])
 }
 
 /// Solicitud creada desde el flujo "Necesito ayuda".

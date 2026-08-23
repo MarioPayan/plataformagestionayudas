@@ -3,39 +3,45 @@
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import MapView from "@/components/map/MapView";
-import ItemRowsEditor, {
-  areRowsComplete,
-  emptyRow,
-  rowsToPayload,
-  type ItemRow,
-} from "@/components/ItemRowsEditor";
 import RegisterPanel from "@/components/RegisterPanel";
 import ShareBox from "@/components/ShareBox";
+import SharePoint from "@/components/SharePoint";
+import Modal from "@/components/Modal";
+import NoteTooltip from "@/components/NoteTooltip";
+import UpdateAidTable from "@/components/UpdateAidTable";
 import { formatCop, type LocationDetail, type LocationPin } from "@/lib/aggregate";
 
 type Tab = "ARTICULOS" | "DINERO";
-type Stage = "browse" | "itemsForm" | "moneyForm" | "bankInfo" | "register" | "done";
+type Stage = "browse" | "actualizar" | "moneyForm" | "bankInfo" | "register" | "done";
 
 export default function HelpFlow({
   pins: initialPins,
   isLoggedIn,
+  initialLocationId = null,
+  initialDetail = null,
 }: {
   pins: LocationPin[];
   isLoggedIn: boolean;
+  /** Lugar preseleccionado al abrir un enlace compartido (?lugar=...). */
+  initialLocationId?: string | null;
+  initialDetail?: LocationDetail | null;
 }) {
   const [pins, setPins] = useState(initialPins);
-  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<LocationDetail | null>(null);
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(initialLocationId);
+  const [detail, setDetail] = useState<LocationDetail | null>(initialDetail);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [tab, setTab] = useState<Tab>("ARTICULOS");
   const [stage, setStage] = useState<Stage>("browse");
 
-  const [rows, setRows] = useState<ItemRow[]>([emptyRow()]);
   const [amount, setAmount] = useState("");
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Código que habilita la actualización de conseguido / entregado.
+  const [askingCode, setAskingCode] = useState(false);
+  const [code, setCode] = useState("");
 
   const refreshPins = useCallback(async () => {
     const response = await fetch("/api/locations");
@@ -63,7 +69,6 @@ export default function HelpFlow({
     void loadDetail(pin.id);
     setStage("browse");
     setTab("ARTICULOS");
-    setRows([emptyRow()]);
     setAmount("");
     setCopied(false);
     setError(null);
@@ -83,7 +88,6 @@ export default function HelpFlow({
         body: JSON.stringify({
           locationId: selectedPinId,
           type,
-          items: type === "ARTICULOS" ? rowsToPayload(rows, false) : undefined,
           amountCop: type === "DINERO" ? amountValue : undefined,
         }),
       });
@@ -129,6 +133,24 @@ export default function HelpFlow({
     () => pins.find((pin) => pin.id === selectedPinId) ?? null,
     [pins, selectedPinId],
   );
+
+  // La tabla editable necesita ancho: reemplaza la pantalla partida.
+  if (stage === "actualizar" && detail) {
+    return (
+      <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+        <UpdateAidTable
+          locationId={detail.id}
+          locationName={detail.name}
+          items={detail.items}
+          code={code}
+          onCancel={() => {
+            setStage("browse");
+            setCode("");
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
@@ -178,6 +200,14 @@ export default function HelpFlow({
                 <p className="text-xs font-bold tracking-wide text-brand-blue uppercase">Lugar seleccionado</p>
                 <p className="text-lg font-extrabold text-brand-dark">{selectedPin.name}</p>
                 {selectedPin.reference && <p className="text-sm text-muted">{selectedPin.reference}</p>}
+                {selectedPin.contactInfo && (
+                  <p className="mt-1 text-sm text-muted">
+                    <span className="font-semibold text-brand-dark">Contacto en el lugar:</span>{" "}
+                    {selectedPin.contactInfo}
+                  </p>
+                )}
+
+                <SharePoint locationId={selectedPin.id} locationName={selectedPin.name} />
               </div>
 
               <div role="tablist" aria-label="Tipo de ayuda" className="flex gap-2">
@@ -208,8 +238,8 @@ export default function HelpFlow({
                 <ItemsNeedsList
                   detail={detail}
                   onStart={() => {
-                    setRows([emptyRow()]);
-                    setStage("itemsForm");
+                    setCode("");
+                    setAskingCode(true);
                   }}
                 />
               )}
@@ -222,33 +252,6 @@ export default function HelpFlow({
                     setStage("moneyForm");
                   }}
                 />
-              )}
-
-              {stage === "itemsForm" && (
-                <div className="card space-y-4 p-4">
-                  <h3 className="font-extrabold text-brand-dark">Mi aporte en artículos</h3>
-                  <ItemRowsEditor
-                    rows={rows}
-                    onChange={setRows}
-                    withDescription={false}
-                    addLabel="Añadir otro aporte"
-                    itemColumnLabel="¿Qué me comprometo a entregar?"
-                    quantityColumnLabel="¿Cuánto me comprometo a entregar?"
-                  />
-                  {error && <p className="text-sm text-brand-red">{error}</p>}
-                  <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-                    <button className="btn btn-ghost" onClick={() => setStage("browse")}>
-                      ← Volver
-                    </button>
-                    <button
-                      className="btn btn-green"
-                      disabled={!areRowsComplete(rows) || saving}
-                      onClick={() => saveContribution("ARTICULOS")}
-                    >
-                      {saving ? "Guardando…" : "Comprometerme con mi aporte"}
-                    </button>
-                  </div>
-                </div>
               )}
 
               {stage === "moneyForm" && (
@@ -358,7 +361,94 @@ export default function HelpFlow({
           )}
         </section>
       </div>
+
+      {askingCode && (
+        <CodeModal
+          onClose={() => setAskingCode(false)}
+          onSuccess={(validCode) => {
+            setCode(validCode);
+            setAskingCode(false);
+            setStage("actualizar");
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Pide el código antes de dejar editar las cantidades del punto. */
+function CodeModal({
+  onClose,
+  onSuccess,
+}: {
+  onClose: () => void;
+  onSuccess: (code: string) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!value.trim()) {
+      setError("Escribe el código para continuar.");
+      return;
+    }
+
+    setChecking(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/codigo-actualizacion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: value }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "El código no es correcto.");
+      onSuccess(value.trim());
+    } catch (checkError) {
+      setError(checkError instanceof Error ? checkError.message : "No pudimos verificar el código.");
+      setChecking(false);
+    }
+  };
+
+  return (
+    <Modal title="Ingresa el código que te permitirá actualizar la información" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <div>
+          <label className="field-label" htmlFor="codigo-actualizacion">
+            Código de actualización
+          </label>
+          <input
+            id="codigo-actualizacion"
+            className="field"
+            type="text"
+            autoComplete="off"
+            autoFocus
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setError(null);
+            }}
+          />
+        </div>
+
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-brand-red">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={checking}>
+            Cancelar
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={checking}>
+            {checking ? "Verificando…" : "Continuar"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -372,55 +462,63 @@ function Row({ label, value }: { label: string; value: string | null }) {
 }
 
 function ItemsNeedsList({ detail, onStart }: { detail: LocationDetail; onStart: () => void }) {
-  if (detail.items.length === 0) {
-    return (
-      <div className="card p-4 text-sm text-muted">
-        Este lugar todavía no ha registrado artículos. Revisa la pestaña de dinero o vuelve pronto.
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      <div className="card overflow-hidden">
-        <div className="hidden grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] gap-2 border-b border-line bg-canvas px-3 py-2 text-xs font-bold text-brand-dark sm:grid">
-          <span>Artículo</span>
-          <span className="text-center">¿Qué se necesita?</span>
-          <span className="text-center">¿Qué se ha comprometido?</span>
-          <span className="text-center">¿Qué se ha entregado?</span>
+      {detail.items.length === 0 ? (
+        <div className="card p-4 text-sm text-muted">
+          Este lugar todavía no tiene artículos registrados. Revisa la pestaña de dinero, o
+          actualiza la información si sabes qué se necesita.
         </div>
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="hidden grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto] gap-2 border-b border-line bg-canvas px-3 py-2 text-xs font-bold text-brand-dark sm:grid">
+            <span>Artículo</span>
+            <span className="text-center">¿Qué se necesita?</span>
+            <span className="text-center">¿Qué se ha conseguido?</span>
+            <span className="text-center">¿Qué se ha entregado?</span>
+            <span className="sr-only">Descripción</span>
+          </div>
 
-        <ul className="divide-y divide-line">
-          {detail.items.map((item) => (
-            <li
-              key={`${item.matchKey}-${item.unit}`}
-              className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] sm:items-center"
-            >
-              <div className="flex items-start gap-2">
-                <span aria-hidden className="text-xl">
-                  {item.icon}
-                </span>
-                <div>
-                  <p className="font-semibold text-brand-dark">{item.label}</p>
-                  <p className="text-xs text-muted">{item.unitLabel}</p>
-                  {item.descriptions.length > 0 && (
-                    <p className="mt-1 text-xs text-muted italic">“{item.descriptions[0]}”</p>
-                  )}
+          <ul className="divide-y divide-line">
+            {detail.items.map((item) => (
+              <li
+                key={`${item.matchKey}-${item.unit}`}
+                className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto] sm:items-center"
+              >
+                <div className="flex items-start gap-2">
+                  <span aria-hidden className="text-xl">
+                    {item.icon}
+                  </span>
+                  <div>
+                    <p className="font-semibold text-brand-dark">{item.label}</p>
+                    <p className="text-xs text-muted">{item.unitLabel}</p>
+                    {item.descriptions.length > 0 && (
+                      <p className="mt-1 text-xs text-muted italic">“{item.descriptions[0]}”</p>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <Metric label="Se necesita" value={item.needed} color="text-brand-red" />
-              <Metric label="Comprometido" value={item.committed} color="text-brand-yellow" />
-              <Metric label="Entregado" value={item.delivered} color="text-brand-green" />
-            </li>
-          ))}
-        </ul>
-      </div>
+                <Metric label="Se necesita" value={item.needed} color="text-brand-red" />
+                <Metric label="Conseguido" value={item.obtained} color="text-brand-yellow" />
+                <Metric label="Entregado" value={item.delivered} color="text-brand-green" />
 
-      <div className="card border-brand-green/40 p-4 text-center">
-        <p className="font-bold text-brand-dark">Ya tomé mi decisión</p>
-        <button className="btn btn-green mt-3 w-full sm:w-auto" onClick={onStart}>
-          Comprometerme con un aporte
+                {/* La descripción no ocupa columna: solo aparece en las filas
+                    que la tienen, como tooltip al final de la fila. */}
+                <div className="flex justify-end sm:justify-center">
+                  {item.note ? <NoteTooltip note={item.note} /> : <span className="sr-only">Sin descripción</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="card border-brand-blue/40 p-4 text-center">
+        <button className="btn btn-blue w-full sm:w-auto" onClick={onStart}>
+          Actualizar ayudas conseguidas o entregadas
         </button>
+        <p className="mt-2 text-xs text-muted">
+          Necesitas el código de actualización que entrega el equipo coordinador.
+        </p>
       </div>
     </div>
   );
@@ -429,7 +527,7 @@ function ItemsNeedsList({ detail, onStart }: { detail: LocationDetail; onStart: 
 function MoneyNeedsList({ detail, onStart }: { detail: LocationDetail; onStart: () => void }) {
   const { money } = detail;
 
-  if (money.needed === 0 && money.committed === 0) {
+  if (money.needed === 0 && money.obtained === 0) {
     return (
       <div className="card p-4 text-sm text-muted">
         Este lugar no ha solicitado dinero. Revisa la pestaña de artículos.
@@ -438,25 +536,25 @@ function MoneyNeedsList({ detail, onStart }: { detail: LocationDetail; onStart: 
   }
 
   const progress = money.needed > 0 ? Math.min(100, (money.delivered / money.needed) * 100) : 0;
-  const committedProgress =
-    money.needed > 0 ? Math.min(100, (money.committed / money.needed) * 100) : 0;
+  const obtainedProgress =
+    money.needed > 0 ? Math.min(100, (money.obtained / money.needed) * 100) : 0;
 
   return (
     <div className="space-y-4">
       <div className="card space-y-3 p-4">
         <MoneyRow label="¿Cuánto se necesita?" value={money.needed} color="text-brand-red" />
-        <MoneyRow label="¿Cuánto se ha comprometido?" value={money.committed} color="text-brand-yellow" />
+        <MoneyRow label="¿Cuánto se ha conseguido?" value={money.obtained} color="text-brand-yellow" />
         <MoneyRow label="¿Cuánto se ha entregado?" value={money.delivered} color="text-brand-green" />
 
         <div className="space-y-1.5 pt-1" aria-hidden>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
-            <div className="h-full rounded-full bg-brand-yellow" style={{ width: `${committedProgress}%` }} />
+            <div className="h-full rounded-full bg-brand-yellow" style={{ width: `${obtainedProgress}%` }} />
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-line">
             <div className="h-full rounded-full bg-brand-green" style={{ width: `${progress}%` }} />
           </div>
           <p className="text-[11px] text-muted">
-            Barra amarilla: comprometido · Barra verde: entregado
+            Barra amarilla: conseguido · Barra verde: entregado
           </p>
         </div>
       </div>

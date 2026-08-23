@@ -21,6 +21,7 @@ export default function LeafletMapCanvas({
   onSelectPin,
   draftPoint,
   onPickPoint,
+  focus,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -162,6 +163,15 @@ export default function LeafletMapCanvas({
     const pin = pins.find((p) => p.id === selectedPinId);
     if (pin) map.panTo([pin.lat, pin.lng]);
   }, [ready, selectedPinId, pins]);
+
+  // Acercarse al lugar elegido en el buscador
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !focus) return;
+    // Ya no tiene sentido reencuadrar sobre todos los pines.
+    didFitRef.current = true;
+    map.setView([focus.lat, focus.lng], focus.zoom);
+  }, [ready, focus]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }

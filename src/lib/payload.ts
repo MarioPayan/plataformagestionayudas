@@ -1,4 +1,11 @@
-import { OTHER_KEY, buildMatchKey, getCatalogItem, isValidUnit } from "./catalog";
+import {
+  OTHER_KEY,
+  buildMatchKey,
+  displayItem,
+  getCatalogItem,
+  isValidUnit,
+  unitLabel,
+} from "./catalog";
 
 export const MAX_ROWS = 10;
 export const MAX_DESCRIPTION = 2000;
@@ -118,4 +125,132 @@ export function parseCoordinates(lat: unknown, lng: unknown): { lat: number; lng
     throw new ValidationError("La longitud del punto no es válida.");
   }
   return { lat: latitude, lng: longitude };
+}
+
+// ---------------------------------------------------------------------------
+// Tabla de estado de un punto: ¿qué se necesita?, ¿qué se ha conseguido?,
+// ¿qué se ha entregado? La edita quien tiene el código de actualización.
+// ---------------------------------------------------------------------------
+
+export const MAX_TALLY_ROWS = 60;
+export const MAX_NOTE = 500;
+export const MAX_QUANTITY = 1_000_000;
+
+export type ParsedTallyRow = {
+  itemKey: string;
+  customName: string | null;
+  matchKey: string;
+  unit: string;
+  needed: number;
+  obtained: number;
+  delivered: number;
+  note: string | null;
+};
+
+/** Un entero mayor o igual a cero, con el nombre de la columna en el error. */
+function parseCount(raw: unknown, column: string, row: number): number {
+  const text = String(raw ?? "").trim();
+  if (text === "") {
+    throw new ValidationError(`Fila ${row}: escribe un número en "${column}".`);
+  }
+  const value = Number(text);
+  if (!Number.isInteger(value)) {
+    throw new ValidationError(
+      `Fila ${row}: "${column}" debe ser un número entero, sin decimales ni letras.`,
+    );
+  }
+  if (value < 0) {
+    throw new ValidationError(`Fila ${row}: "${column}" no puede ser un número negativo.`);
+  }
+  if (value > MAX_QUANTITY) {
+    throw new ValidationError(
+      `Fila ${row}: "${column}" supera el máximo permitido (${MAX_QUANTITY.toLocaleString("es-CO")}).`,
+    );
+  }
+  return value;
+}
+
+/**
+ * Valida la tabla completa de un punto. Los mensajes dicen fila y columna
+ * porque quien coordina necesita saber exactamente qué corregir.
+ */
+export function parseTallyRows(raw: unknown): ParsedTallyRow[] {
+  if (!Array.isArray(raw)) {
+    throw new ValidationError("No recibimos la tabla de artículos.");
+  }
+  if (raw.length > MAX_TALLY_ROWS) {
+    throw new ValidationError(`La tabla admite máximo ${MAX_TALLY_ROWS} artículos.`);
+  }
+
+  const rows = raw.map((entry, index) => {
+    const row = index + 1;
+    if (!entry || typeof entry !== "object") {
+      throw new ValidationError(`Fila ${row}: los datos llegaron incompletos.`);
+    }
+    const data = entry as Record<string, unknown>;
+
+    const itemKey = String(data.itemKey ?? "").trim();
+    const customName = String(data.customName ?? "").trim();
+
+    if (!itemKey) {
+      throw new ValidationError(`Fila ${row}: selecciona un artículo de la lista.`);
+    }
+    if (itemKey !== OTHER_KEY && !getCatalogItem(itemKey)) {
+      throw new ValidationError(`Fila ${row}: el artículo seleccionado no existe en el listado.`);
+    }
+    if (itemKey === OTHER_KEY && !customName) {
+      throw new ValidationError(`Fila ${row}: escribe el nombre del artículo en el campo "Otro".`);
+    }
+
+    const unit = String(data.unit ?? "");
+    if (!isValidUnit(unit)) {
+      throw new ValidationError(`Fila ${row}: selecciona la unidad (Unidades o Kilogramos).`);
+    }
+
+    const needed = parseCount(data.needed, "¿Qué se necesita?", row);
+    const obtained = parseCount(data.obtained, "¿Qué se ha conseguido?", row);
+    const delivered = parseCount(data.delivered, "¿Qué se ha entregado?", row);
+
+    if (delivered > obtained) {
+      throw new ValidationError(
+        `Fila ${row}: no puedes entregar más de lo conseguido. ` +
+          `Escribiste ${delivered} entregado y ${obtained} conseguido.`,
+      );
+    }
+
+    const note = String(data.note ?? "").trim();
+    if (note.length > MAX_NOTE) {
+      throw new ValidationError(
+        `Fila ${row}: la descripción admite máximo ${MAX_NOTE} caracteres.`,
+      );
+    }
+
+    return {
+      itemKey,
+      customName: itemKey === OTHER_KEY ? customName : null,
+      matchKey: buildMatchKey(itemKey, customName),
+      unit,
+      needed,
+      obtained,
+      delivered,
+      note: note || null,
+    };
+  });
+
+  // Dos filas del mismo artículo y unidad se pisarían entre sí al guardar.
+  const seen = new Map<string, number>();
+  rows.forEach((row, index) => {
+    const key = `${row.matchKey}|${row.unit}`;
+    const previous = seen.get(key);
+    if (previous !== undefined) {
+      const name = displayItem(row.itemKey, row.customName).label;
+      throw new ValidationError(
+        `"${name}" (${unitLabel(row.unit)}) está repetido en las filas ${previous} y ${index + 1}. ` +
+          "Deja una sola fila por artículo y unidad.",
+      );
+    }
+    seen.set(key, index + 1);
+  });
+
+  return rows;
 }

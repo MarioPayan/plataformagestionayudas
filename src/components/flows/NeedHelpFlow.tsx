@@ -18,14 +18,16 @@ import { COUNTRIES, DEFAULT_COUNTRY } from "@/lib/countries";
 type Step = 0 | 1 | 2;
 type HelpType = "ARTICULOS" | "DINERO" | null;
 
-export default function NeedHelpFlow({ pins }: { pins: LocationPin[] }) {
+export default function NeedHelpFlow({ pins: initialPins }: { pins: LocationPin[] }) {
   const [step, setStep] = useState<Step>(0);
 
   // Paso 1 · ¿Dónde?
+  const [pins, setPins] = useState(initialPins);
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [draftPoint, setDraftPoint] = useState<LatLng | null>(null);
   const [draftName, setDraftName] = useState("");
   const [draftReference, setDraftReference] = useState("");
+  const [draftContact, setDraftContact] = useState("");
 
   // Paso 2 · ¿Qué?
   const [type, setType] = useState<HelpType>(null);
@@ -72,6 +74,12 @@ export default function NeedHelpFlow({ pins }: { pins: LocationPin[] }) {
     setDraftPoint(null);
     setDraftName("");
     setDraftReference("");
+    setDraftContact("");
+  };
+
+  /** Refleja en el mapa los datos corregidos de un punto ya existente. */
+  const applyLocationUpdate = (updated: LocationPin) => {
+    setPins((current) => current.map((pin) => (pin.id === updated.id ? updated : pin)));
   };
 
   const submit = async () => {
@@ -90,6 +98,7 @@ export default function NeedHelpFlow({ pins }: { pins: LocationPin[] }) {
           draftName.trim() ||
           `Punto ${draftPoint.lat.toFixed(4)}, ${draftPoint.lng.toFixed(4)}`,
         reference: draftReference.trim(),
+        contactInfo: draftContact.trim(),
       };
     }
 
@@ -151,7 +160,10 @@ export default function NeedHelpFlow({ pins }: { pins: LocationPin[] }) {
             onDraftNameChange={setDraftName}
             draftReference={draftReference}
             onDraftReferenceChange={setDraftReference}
+            draftContact={draftContact}
+            onDraftContactChange={setDraftContact}
             onClearSelection={clearSelection}
+            onLocationUpdated={applyLocationUpdate}
           />
 
           <div className="mt-5 flex justify-end">

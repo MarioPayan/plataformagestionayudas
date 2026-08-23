@@ -18,6 +18,7 @@ type SeedItem = {
 const LOCATIONS: {
   name: string;
   reference: string;
+  contactInfo?: string;
   lat: number;
   lng: number;
   items?: SeedItem[];
@@ -26,6 +27,7 @@ const LOCATIONS: {
   {
     name: "Barrio La Esperanza, Popayán",
     reference: "Junto al polideportivo del barrio",
+    contactInfo: "Luz Marina Chará · 3164447788",
     lat: 2.4448,
     lng: -76.6147,
     items: [
@@ -38,6 +40,7 @@ const LOCATIONS: {
   {
     name: "Vereda El Progreso, Silvia",
     reference: "Escuela rural, entrada por la vía principal",
+    contactInfo: "María Fernanda Ruiz · 3105557890",
     lat: 2.6117,
     lng: -76.3798,
     items: [
@@ -89,10 +92,30 @@ async function main() {
 
   for (const entry of LOCATIONS) {
     const location = await prisma.location.create({
-      data: { name: entry.name, reference: entry.reference, lat: entry.lat, lng: entry.lng },
+      data: {
+        name: entry.name,
+        reference: entry.reference,
+        contactInfo: entry.contactInfo ?? null,
+        lat: entry.lat,
+        lng: entry.lng,
+      },
     });
 
     if (entry.items?.length) {
+      // El estado del punto: es la tabla que se ve y se edita.
+      for (const item of entry.items) {
+        await prisma.locationItem.create({
+          data: {
+            locationId: location.id,
+            itemKey: item.itemKey,
+            customName: item.customName ?? null,
+            matchKey: buildMatchKey(item.itemKey, item.customName),
+            unit: item.unit,
+            needed: item.quantity,
+          },
+        });
+      }
+
       await prisma.aidRequest.create({
         data: {
           locationId: location.id,

@@ -14,7 +14,14 @@ export const dynamic = "force-dynamic";
 
 type LocationInput =
   | { kind: "existing"; id: string }
-  | { kind: "new"; name: string; reference: string | null; lat: number; lng: number };
+  | {
+      kind: "new";
+      name: string;
+      reference: string | null;
+      contactInfo: string | null;
+      lat: number;
+      lng: number;
+    };
 
 /** Valida el punto del mapa: uno existente o uno nuevo. */
 function parseLocation(body: Record<string, unknown>): LocationInput {
@@ -33,6 +40,7 @@ function parseLocation(body: Record<string, unknown>): LocationInput {
     kind: "new",
     name: requireText(raw.name, "Nombre del lugar", 160),
     reference: String(raw.reference ?? "").trim().slice(0, 500) || null,
+    contactInfo: String(raw.contactInfo ?? "").trim().slice(0, 300) || null,
     lat,
     lng,
   };
@@ -75,6 +83,7 @@ export async function POST(request: Request) {
           data: {
             name: locationInput.name,
             reference: locationInput.reference,
+            contactInfo: locationInput.contactInfo,
             lat: locationInput.lat,
             lng: locationInput.lng,
           },
@@ -97,6 +106,25 @@ export async function POST(request: Request) {
                 contactEmail: money!.contactEmail,
               },
       });
+
+      // Lo solicitado suma al estado del punto, que es la tabla que se ve en
+      // "Quiero ayudar" y la que se corrige con el código de actualización.
+      for (const item of items) {
+        await tx.locationItem.upsert({
+          where: {
+            locationId_matchKey_unit: { locationId, matchKey: item.matchKey, unit: item.unit },
+          },
+          update: { needed: { increment: item.quantity } },
+          create: {
+            locationId,
+            itemKey: item.itemKey,
+            customName: item.customName,
+            matchKey: item.matchKey,
+            unit: item.unit,
+            needed: item.quantity,
+          },
+        });
+      }
 
       return { requestId: aidRequest.id, locationId };
     });

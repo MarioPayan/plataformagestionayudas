@@ -2,20 +2,28 @@ import { prisma } from "./prisma";
 import { displayItem, unitLabel } from "./catalog";
 
 export type ItemSummary = {
+  id: string;
+  itemKey: string;
+  customName: string | null;
   matchKey: string;
   unit: string;
   unitLabel: string;
   label: string;
   icon: string;
   needed: number;
-  committed: number;
+  /** Lo que ya se consiguió (antes "comprometido"). */
+  obtained: number;
   delivered: number;
+  /** Descripción de lo conseguido o entregado; se muestra como tooltip. */
+  note: string | null;
+  /** Detalles que escribió quien pidió la ayuda. */
   descriptions: string[];
 };
 
 export type MoneySummary = {
   needed: number;
-  committed: number;
+  /** Lo que ya se consiguió (antes "comprometido"). */
+  obtained: number;
   delivered: number;
   bankInfo: string | null;
   contactName: string | null;
@@ -27,71 +35,57 @@ export type LocationDetail = {
   id: string;
   name: string;
   reference: string | null;
+  contactInfo: string | null;
   lat: number;
   lng: number;
+  updatedAt: string | null;
   items: ItemSummary[];
   money: MoneySummary;
 };
 
-type Bucket = Omit<ItemSummary, "unitLabel">;
-
-function bucketOf(
-  map: Map<string, Bucket>,
-  matchKey: string,
-  unit: string,
-  itemKey: string,
-  customName: string | null,
-): Bucket {
-  const id = `${matchKey}|${unit}`;
-  let bucket = map.get(id);
-  if (!bucket) {
-    const info = displayItem(itemKey, customName);
-    bucket = {
-      matchKey,
-      unit,
-      label: info.label,
-      icon: info.icon,
-      needed: 0,
-      committed: 0,
-      delivered: 0,
-      descriptions: [],
-    };
-    map.set(id, bucket);
-  }
-  return bucket;
-}
-
-/** Detalle de un punto con el cruce necesidad / compromiso / entrega. */
+/** Detalle de un punto con el cruce necesidad / conseguido / entregado. */
 export async function getLocationDetail(locationId: string): Promise<LocationDetail | null> {
   const location = await prisma.location.findUnique({
     where: { id: locationId },
     include: {
+      items: true,
       requests: { include: { items: true }, orderBy: { createdAt: "asc" } },
-      contributions: { include: { items: true } },
+      contributions: true,
     },
   });
   if (!location) return null;
 
-  const buckets = new Map<string, Bucket>();
-
+  // Los detalles que escribió quien pidió la ayuda siguen viniendo de las
+  // solicitudes; las cifras vienen de la tabla del punto.
+  const descriptions = new Map<string, string[]>();
   for (const request of location.requests) {
     for (const item of request.items) {
-      const bucket = bucketOf(buckets, item.matchKey, item.unit, item.itemKey, item.customName);
-      bucket.needed += item.quantity;
-      if (item.description?.trim()) bucket.descriptions.push(item.description.trim());
+      const text = item.description?.trim();
+      if (!text) continue;
+      const key = `${item.matchKey}|${item.unit}`;
+      descriptions.set(key, [...(descriptions.get(key) ?? []), text]);
     }
   }
 
-  for (const contribution of location.contributions) {
-    for (const item of contribution.items) {
-      const bucket = bucketOf(buckets, item.matchKey, item.unit, item.itemKey, item.customName);
-      bucket.committed += item.quantity;
-      if (contribution.status === "ENTREGADO") bucket.delivered += item.quantity;
-    }
-  }
-
-  const items: ItemSummary[] = [...buckets.values()]
-    .map((b) => ({ ...b, unitLabel: unitLabel(b.unit) }))
+  const items: ItemSummary[] = location.items
+    .map((item) => {
+      const info = displayItem(item.itemKey, item.customName);
+      return {
+        id: item.id,
+        itemKey: item.itemKey,
+        customName: item.customName,
+        matchKey: item.matchKey,
+        unit: item.unit,
+        unitLabel: unitLabel(item.unit),
+        label: info.label,
+        icon: info.icon,
+        needed: item.needed,
+        obtained: item.obtained,
+        delivered: item.delivered,
+        note: item.note,
+        descriptions: descriptions.get(`${item.matchKey}|${item.unit}`) ?? [],
+      };
+    })
     .sort((a, b) => {
       const pendingA = a.needed - a.delivered;
       const pendingB = b.needed - b.delivered;
@@ -105,7 +99,7 @@ export async function getLocationDetail(locationId: string): Promise<LocationDet
 
   const money: MoneySummary = {
     needed: moneyRequests.reduce((sum, r) => sum + (r.amountCop ?? 0), 0),
-    committed: moneyContributions.reduce((sum, c) => sum + (c.amountCop ?? 0), 0),
+    obtained: moneyContributions.reduce((sum, c) => sum + (c.amountCop ?? 0), 0),
     delivered: moneyContributions
       .filter((c) => c.status === "ENTREGADO")
       .reduce((sum, c) => sum + (c.amountCop ?? 0), 0),
@@ -121,8 +115,10 @@ export async function getLocationDetail(locationId: string): Promise<LocationDet
     id: location.id,
     name: location.name,
     reference: location.reference,
+    contactInfo: location.contactInfo,
     lat: location.lat,
     lng: location.lng,
+    updatedAt: location.updatedAt?.toISOString() ?? null,
     items,
     money,
   };
@@ -132,6 +128,7 @@ export type LocationPin = {
   id: string;
   name: string;
   reference: string | null;
+  contactInfo: string | null;
   lat: number;
   lng: number;
   itemsNeeded: number;
@@ -144,37 +141,27 @@ export type LocationPin = {
 export async function getLocationPins(): Promise<LocationPin[]> {
   const locations = await prisma.location.findMany({
     include: {
-      requests: { include: { items: true } },
-      contributions: { include: { items: true } },
+      items: true,
+      requests: { select: { amountCop: true } },
+      contributions: { select: { amountCop: true, status: true, type: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 
-  return locations.map((location) => {
-    const itemsNeeded = location.requests.reduce(
-      (sum, r) => sum + r.items.reduce((s, i) => s + i.quantity, 0),
-      0,
-    );
-    const itemsDelivered = location.contributions
-      .filter((c) => c.status === "ENTREGADO")
-      .reduce((sum, c) => sum + c.items.reduce((s, i) => s + i.quantity, 0), 0);
-    const moneyNeeded = location.requests.reduce((sum, r) => sum + (r.amountCop ?? 0), 0);
-    const moneyDelivered = location.contributions
-      .filter((c) => c.status === "ENTREGADO")
-      .reduce((sum, c) => sum + (c.amountCop ?? 0), 0);
-
-    return {
-      id: location.id,
-      name: location.name,
-      reference: location.reference,
-      lat: location.lat,
-      lng: location.lng,
-      itemsNeeded,
-      itemsDelivered,
-      moneyNeeded,
-      moneyDelivered,
-    };
-  });
+  return locations.map((location) => ({
+    id: location.id,
+    name: location.name,
+    reference: location.reference,
+    contactInfo: location.contactInfo,
+    lat: location.lat,
+    lng: location.lng,
+    itemsNeeded: location.items.reduce((sum, i) => sum + i.needed, 0),
+    itemsDelivered: location.items.reduce((sum, i) => sum + i.delivered, 0),
+    moneyNeeded: location.requests.reduce((sum, r) => sum + (r.amountCop ?? 0), 0),
+    moneyDelivered: location.contributions
+      .filter((c) => c.type === "DINERO" && c.status === "ENTREGADO")
+      .reduce((sum, c) => sum + (c.amountCop ?? 0), 0),
+  }));
 }
 
 export function formatCop(value: number): string {

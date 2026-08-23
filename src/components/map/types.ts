@@ -2,6 +2,12 @@ import type { LocationPin } from "@/lib/aggregate";
 
 export type LatLng = { lat: number; lng: number };
 
+/**
+ * Orden de "llévame a este lugar". El `nonce` permite repetir el mismo
+ * destino: sin él, buscar dos veces el mismo sitio no movería el mapa.
+ */
+export type MapFocus = { lat: number; lng: number; zoom: number; nonce: number };
+
 export type MapCanvasProps = {
   pins: LocationPin[];
   selectedPinId: string | null;
@@ -10,6 +16,8 @@ export type MapCanvasProps = {
   draftPoint?: LatLng | null;
   /** Si se define, el usuario puede marcar un punto nuevo en el mapa. */
   onPickPoint?: (point: LatLng) => void;
+  /** Destino al que debe acercarse el mapa (resultado del buscador). */
+  focus?: MapFocus | null;
 };
 
 export const COLOMBIA_CENTER: LatLng = { lat: 4.5709, lng: -74.2973 };

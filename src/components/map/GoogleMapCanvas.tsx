@@ -43,6 +43,7 @@ export default function GoogleMapCanvas({
   onSelectPin,
   draftPoint,
   onPickPoint,
+  focus,
   onFailure,
 }: MapCanvasProps & { onFailure: () => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -191,6 +192,16 @@ export default function GoogleMapCanvas({
     if (!pin) return;
     map.panTo({ lat: pin.lat, lng: pin.lng });
   }, [ready, selectedPinId, pins]);
+
+  // Acercarse al lugar elegido en el buscador
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map || !focus) return;
+    // Ya no tiene sentido reencuadrar sobre todos los pines.
+    didFitRef.current = true;
+    map.panTo({ lat: focus.lat, lng: focus.lng });
+    map.setZoom(focus.zoom);
+  }, [ready, focus]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }
