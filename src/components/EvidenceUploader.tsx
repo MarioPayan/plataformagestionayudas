@@ -10,6 +10,7 @@ import {
   PHOTO_MAX_SIDE,
   PHOTO_QUALITY,
   describeRejection,
+  downloadUrl,
   formatBytes,
 } from "@/lib/evidence";
 import type { EvidenceItem } from "@/lib/aggregate";
@@ -65,7 +66,29 @@ export default function EvidenceUploader({
   const [subiendo, setSubiendo] = useState<{ nombre: string; porcentaje: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [porBorrar, setPorBorrar] = useState<EvidenceItem | null>(null);
+  const [revision, setRevision] = useState<
+    { paso: string; ok: boolean; detalle?: string }[] | null
+  >(null);
+  const [revisando, setRevisando] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const revisarConfiguracion = async () => {
+    setRevisando(true);
+    setRevision(null);
+    try {
+      const res = await fetch("/api/almacenamiento", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const data = (await res.json()) as { pasos?: { paso: string; ok: boolean; detalle?: string }[] };
+      setRevision(data.pasos ?? [{ paso: "Revisión", ok: false, detalle: "Sin respuesta." }]);
+    } catch {
+      setRevision([{ paso: "Revisión", ok: false, detalle: "No pudimos hacer la revisión." }]);
+    } finally {
+      setRevisando(false);
+    }
+  };
 
   const disponibles = MAX_EVIDENCE_PER_LOCATION - evidence.length;
 
@@ -195,7 +218,7 @@ export default function EvidenceUploader({
         <>
           {evidence.length > 0 && (
             <ul className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-              {evidence.map((file) => (
+              {evidence.map((file, indice) => (
                 <li key={file.id} className="relative">
                   <span className="block aspect-square overflow-hidden rounded-lg border border-line bg-canvas">
                     {file.kind === "VIDEO" ? (
@@ -218,6 +241,15 @@ export default function EvidenceUploader({
                   >
                     ✕
                   </button>
+                  <a
+                    href={downloadUrl(file.url, file.kind === "VIDEO" ? "VIDEO" : "FOTO", indice + 1, file.mimeType)}
+                    download
+                    aria-label="Descargar esta evidencia"
+                    title="Descargar"
+                    className="absolute -top-2 -left-2 grid h-7 w-7 place-items-center rounded-full border border-line bg-white text-xs text-brand-blue no-underline shadow hover:border-brand-blue"
+                  >
+                    ⬇
+                  </a>
                 </li>
               ))}
             </ul>
@@ -264,9 +296,33 @@ export default function EvidenceUploader({
       )}
 
       {error && (
-        <p role="alert" className="mt-3 text-sm font-semibold text-brand-red">
-          {error}
-        </p>
+        <div className="mt-3">
+          <p role="alert" className="text-sm font-semibold text-brand-red">
+            {error}
+          </p>
+          <button
+            type="button"
+            className="btn btn-ghost mt-2 !py-1.5 !text-sm"
+            onClick={() => void revisarConfiguracion()}
+            disabled={revisando}
+          >
+            {revisando ? "Revisando…" : "🔎 Revisar la configuración del almacenamiento"}
+          </button>
+        </div>
+      )}
+
+      {revision && (
+        <ul className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas p-3 text-sm">
+          {revision.map((paso) => (
+            <li key={paso.paso} className="flex gap-2">
+              <span aria-hidden>{paso.ok ? "✅" : "❌"}</span>
+              <span>
+                <span className="font-semibold text-brand-dark">{paso.paso}</span>
+                {paso.detalle && <span className="block text-xs text-muted">{paso.detalle}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
 
       {porBorrar && (

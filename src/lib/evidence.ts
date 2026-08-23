@@ -100,3 +100,14 @@ export function extensionFor(mimeType: string): string {
   };
   return map[mimeType.toLowerCase()] ?? "bin";
 }
+
+/**
+ * Dirección para descargar el archivo en vez de abrirlo. Supabase respeta el
+ * parámetro `download` y responde con el nombre que se le indique.
+ */
+export function downloadUrl(url: string, kind: EvidenceKind, index: number, mimeType: string): string {
+  if (!url) return url;
+  const nombre = `evidencia-${index}.${extensionFor(mimeType)}`;
+  const separador = url.includes("?") ? "&" : "?";
+  return `${url}${separador}download=${encodeURIComponent(nombre)}`;
+}

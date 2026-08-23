@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isValidUpdateCode } from "@/lib/updateCode";
-import { StorageNotConfiguredError, deleteObject } from "@/lib/storage";
+import { StorageError, deleteObject } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,9 @@ export async function DELETE(
     try {
       await deleteObject(evidence.path);
     } catch (storageError) {
-      if (!(storageError instanceof StorageNotConfiguredError)) {
-        console.error("No se pudo borrar el archivo del almacenamiento", storageError);
-      }
+      const detalle =
+        storageError instanceof StorageError ? storageError.detail : String(storageError);
+      console.error("No se pudo borrar el archivo del almacenamiento:", detalle);
     }
 
     await prisma.evidence.delete({ where: { id: evidenceId } });

@@ -8,12 +8,7 @@ import {
   extensionFor,
   kindOf,
 } from "@/lib/evidence";
-import {
-  StorageNotConfiguredError,
-  createUploadTicket,
-  publicStorageSettings,
-  publicUrl,
-} from "@/lib/storage";
+import { StorageError, createUploadTicket, publicUrl } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -63,17 +58,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const path = `${id}/${Date.now()}-${randomBytes(6).toString("hex")}.${extensionFor(mimeType)}`;
     const ticket = await createUploadTicket(path);
 
-    return NextResponse.json({
-      ...ticket,
-      kind,
-      storage: publicStorageSettings(),
-    });
+    return NextResponse.json({ ...ticket, kind });
   } catch (error) {
-    if (error instanceof StorageNotConfiguredError) {
+    // El motivo real se le muestra a quien actualiza: esta pantalla ya está
+    // detrás del código, y sin el motivo no hay forma de arreglar nada.
+    if (error instanceof StorageError) {
+      console.error("Almacenamiento de evidencias:", error.message, error.detail ?? "");
       return denied(error.message, 503);
     }
     console.error("POST /api/locations/[id]/evidence", error);
-    return denied("No pudimos preparar la subida. Intenta de nuevo.", 500);
+    return denied(
+      `No pudimos preparar la subida: ${error instanceof Error ? error.message : "error desconocido"}`,
+      500,
+    );
   }
 }
 

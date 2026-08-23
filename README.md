@@ -137,17 +137,31 @@ que un video nunca podría pasar por ahí. El servidor solo firma el permiso de
 subida (comprobando el código, el tipo, el tamaño y el tope de 10) y guarda la
 ruta del archivo.
 
+Cada archivo se puede **descargar** desde la tabla de actualizar y desde el
+mapa, y **eliminar** (con confirmación) desde la tabla de actualizar.
+
 **Configuración, una sola vez:**
 
-1. En Supabase: *Storage → New bucket*, nombre `evidencias`, marcado **Public**.
-2. En *Project Settings → API*: copia la **Project URL** y la clave
-   **service_role**.
-3. Ponlas en `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, tanto en el `.env`
-   local como en las variables de entorno de Vercel.
+1. En *Project Settings → API* de Supabase: copia la **Project URL** (se ve como
+   `https://xxxxx.supabase.co`, no la del pooler de la base de datos) y la clave
+   **service_role** (no la `anon`).
+2. Ponlas en `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, tanto en el `.env`
+   local como en las variables de entorno de Vercel. **Vercel necesita un
+   despliegue nuevo** para que las variables entren en efecto.
+
+El bucket no hay que crearlo a mano: si no existe, la plataforma lo crea público
+la primera vez que alguien sube algo. Si prefieres crearlo tú, que sea en
+*Storage → New bucket* con el nombre `evidencias` y marcado **Public**.
 
 La clave `service_role` da acceso total al proyecto: va solo en el servidor,
 nunca en el navegador ni en el repositorio. Mientras no esté configurada, la
 plataforma funciona igual y la sección de evidencias avisa que falta ese paso.
+
+**Si una subida falla**, el mensaje dice el motivo concreto (clave equivocada,
+URL del pooler en vez de la del proyecto, bucket con otro nombre, archivo
+demasiado grande) y aparece el botón *Revisar la configuración del
+almacenamiento*, que comprueba variables, bucket, visibilidad y permiso de
+subida, y muestra qué falta.
 
 ## Estructura
 
