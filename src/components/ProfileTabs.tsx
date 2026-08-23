@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ShareBox from "@/components/ShareBox";
-import { formatCop } from "@/lib/aggregate";
+import { formatCop } from "@/lib/format";
 
 export type ProfileContribution = {
   id: string;

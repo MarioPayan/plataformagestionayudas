@@ -32,6 +32,8 @@ npm run dev               # http://localhost:3000
 | `DATABASE_URL` | Conexión a Postgres (agrupada, para la aplicación). |
 | `DIRECT_URL` | Conexión directa a Postgres; solo la usa `prisma migrate`. |
 | `UPDATE_CODE` | Código para actualizar lo conseguido y entregado (por defecto `floreceremos`). |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Almacenamiento de las evidencias (fotos y videos). |
+| `SUPABASE_STORAGE_BUCKET` | Nombre del bucket; por defecto `evidencias`. |
 | `APP_BASE_URL` | URL pública; se usa para el callback de Google OAuth. |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Llave de la **Google Maps JavaScript API**. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Credenciales de Google OAuth. |
@@ -118,6 +120,35 @@ Al guardar, la tabla enviada reemplaza la del punto dentro de una transacción:
 si algo falla, el punto queda exactamente como estaba y la pantalla dice qué
 corregir (fila y columna).
 
+### Evidencias de las entregas
+
+Cada punto admite hasta **10 fotos o videos**. Las fotos aceptan hasta 10 MB y
+los videos hasta 50 MB (cerca de un minuto grabado con un celular), en JPG, PNG,
+WEBP, HEIC, GIF, AVIF, MP4, MOV, WEBM, MKV, AVI y 3GP.
+
+Antes de subir, el navegador **reduce las fotos** a 1920 px de lado mayor: una
+foto de celular pasa de varios megas a menos de uno, sin que se note en
+pantalla. Si el navegador no puede abrir el archivo (pasa con algunos HEIC de
+iPhone), se sube tal cual.
+
+El archivo viaja **del navegador directo a Supabase**, no a través de la
+plataforma: las funciones de Vercel rechazan peticiones de más de 4,5 MB, así
+que un video nunca podría pasar por ahí. El servidor solo firma el permiso de
+subida (comprobando el código, el tipo, el tamaño y el tope de 10) y guarda la
+ruta del archivo.
+
+**Configuración, una sola vez:**
+
+1. En Supabase: *Storage → New bucket*, nombre `evidencias`, marcado **Public**.
+2. En *Project Settings → API*: copia la **Project URL** y la clave
+   **service_role**.
+3. Ponlas en `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`, tanto en el `.env`
+   local como en las variables de entorno de Vercel.
+
+La clave `service_role` da acceso total al proyecto: va solo en el servidor,
+nunca en el navegador ni en el repositorio. Mientras no esté configurada, la
+plataforma funciona igual y la sección de evidencias avisa que falta ese paso.
+
 ## Estructura
 
 ```
@@ -126,6 +157,9 @@ src/lib/catalog.ts              Catálogo de artículos con íconos + llaves de 
 src/lib/aggregate.ts            Cálculo de necesitado / conseguido / entregado
 src/lib/updateCode.ts           Código de actualización (solo servidor)
 src/components/UpdateAidTable   Tabla editable de un punto
+src/lib/evidence.ts             Reglas de fotos y videos (cliente y servidor)
+src/lib/storage.ts              Supabase Storage (solo servidor)
+src/lib/format.ts               Formatos compartidos con el navegador
 src/lib/auth.ts                 Sesiones, Google OAuth y asociación de aportes
 src/lib/payload.ts              Validaciones del servidor
 src/components/map/             Mapa (Google Maps + respaldo OpenStreetMap)

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { displayItem, unitLabel } from "./catalog";
+import { publicUrl } from "./storage";
 
 export type ItemSummary = {
   id: string;
@@ -31,6 +32,14 @@ export type MoneySummary = {
   contactEmail: string | null;
 };
 
+export type EvidenceItem = {
+  id: string;
+  kind: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+};
+
 export type LocationDetail = {
   id: string;
   name: string;
@@ -43,6 +52,8 @@ export type LocationDetail = {
   updatedAt: string | null;
   items: ItemSummary[];
   money: MoneySummary;
+  /** Fotos y videos de las entregas en este punto. */
+  evidence: EvidenceItem[];
 };
 
 /** Detalle de un punto con el cruce necesidad / conseguido / entregado. */
@@ -51,6 +62,7 @@ export async function getLocationDetail(locationId: string): Promise<LocationDet
     where: { id: locationId },
     include: {
       items: true,
+      evidence: { orderBy: { createdAt: "asc" } },
       requests: { include: { items: true }, orderBy: { createdAt: "asc" } },
       contributions: true,
     },
@@ -124,6 +136,13 @@ export async function getLocationDetail(locationId: string): Promise<LocationDet
     updatedAt: location.updatedAt?.toISOString() ?? null,
     items,
     money,
+    evidence: location.evidence.map((file) => ({
+      id: file.id,
+      kind: file.kind,
+      url: publicUrl(file.path),
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+    })),
   };
 }
 
@@ -165,12 +184,4 @@ export async function getLocationPins(): Promise<LocationPin[]> {
       .filter((c) => c.type === "DINERO" && c.status === "ENTREGADO")
       .reduce((sum, c) => sum + (c.amountCop ?? 0), 0),
   }));
-}
-
-export function formatCop(value: number): string {
-  return new Intl.NumberFormat("es-CO", {
-    style: "currency",
-    currency: "COP",
-    maximumFractionDigits: 0,
-  }).format(value);
 }

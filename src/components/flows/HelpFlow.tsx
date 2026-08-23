@@ -7,9 +7,11 @@ import RegisterPanel from "@/components/RegisterPanel";
 import ShareBox from "@/components/ShareBox";
 import SharePoint from "@/components/SharePoint";
 import Modal from "@/components/Modal";
+import EvidenceGallery from "@/components/EvidenceGallery";
 import NoteTooltip from "@/components/NoteTooltip";
 import UpdateAidTable from "@/components/UpdateAidTable";
-import { formatCop, type LocationDetail, type LocationPin } from "@/lib/aggregate";
+import { formatCop } from "@/lib/format";
+import type { LocationDetail, LocationPin } from "@/lib/aggregate";
 
 type Tab = "ARTICULOS" | "DINERO";
 type Stage = "browse" | "actualizar" | "moneyForm" | "bankInfo" | "register" | "done";
@@ -17,11 +19,14 @@ type Stage = "browse" | "actualizar" | "moneyForm" | "bankInfo" | "register" | "
 export default function HelpFlow({
   pins: initialPins,
   isLoggedIn,
+  storageReady,
   initialLocationId = null,
   initialDetail = null,
 }: {
   pins: LocationPin[];
   isLoggedIn: boolean;
+  /** Indica si el almacenamiento de evidencias está configurado. */
+  storageReady: boolean;
   /** Lugar preseleccionado al abrir un enlace compartido (?lugar=...). */
   initialLocationId?: string | null;
   initialDetail?: LocationDetail | null;
@@ -143,6 +148,8 @@ export default function HelpFlow({
           locationName={detail.name}
           items={detail.items}
           initialComments={detail.comments}
+          evidence={detail.evidence}
+          storageReady={storageReady}
           code={code}
           onCancel={() => {
             setStage("browse");
@@ -174,6 +181,11 @@ export default function HelpFlow({
             selectedPinId={selectedPinId}
             onSelectPin={selectPin}
           />
+          {selectedPin && (
+            <div className="card mt-3 p-4">
+              <SharePoint locationId={selectedPin.id} locationName={selectedPin.name} />
+            </div>
+          )}
           {pins.length === 0 && (
             <p className="mt-3 rounded-xl border border-dashed border-line bg-white/70 p-4 text-sm text-muted">
               Todavía no hay lugares reportados.{" "}
@@ -207,8 +219,6 @@ export default function HelpFlow({
                     {selectedPin.contactInfo}
                   </p>
                 )}
-
-                <SharePoint locationId={selectedPin.id} locationName={selectedPin.name} />
               </div>
 
               <div role="tablist" aria-label="Tipo de ayuda" className="flex gap-2">
@@ -370,6 +380,9 @@ export default function HelpFlow({
             setCode(validCode);
             setAskingCode(false);
             setStage("actualizar");
+            // La tabla es larga: si se abriera donde quedó el scroll, se
+            // entraría por la mitad.
+            window.scrollTo({ top: 0, behavior: "auto" });
           }}
         />
       )}
@@ -521,6 +534,8 @@ function ItemsNeedsList({ detail, onStart }: { detail: LocationDetail; onStart: 
           <p className="mt-1.5 text-sm whitespace-pre-wrap text-muted">{detail.comments}</p>
         </div>
       )}
+
+      <EvidenceGallery evidence={detail.evidence} />
 
       <div className="card border-brand-blue/40 p-4 text-center">
         <button className="btn btn-blue w-full sm:w-auto" onClick={onStart}>

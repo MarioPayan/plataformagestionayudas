@@ -38,6 +38,7 @@ model Location {
   requests      AidRequest[]
   contributions Contribution[]
   items         LocationItem[]
+  evidence      Evidence[]
 
   @@index([lat, lng])
 }
@@ -75,6 +76,24 @@ model LocationItem {
   updatedAt DateTime @updatedAt
 
   @@unique([locationId, matchKey, unit])
+  @@index([locationId])
+}
+
+/// Foto o video de una entrega. El archivo vive en el almacenamiento de
+/// Supabase; aquí solo queda su ruta y sus datos.
+model Evidence {
+  id         String   @id @default(cuid())
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  /// FOTO | VIDEO
+  kind String
+  /// Ruta dentro del bucket, para poder borrar el archivo
+  path      String
+  mimeType  String
+  sizeBytes Int
+  createdAt DateTime @default(now())
+
   @@index([locationId])
 }
 

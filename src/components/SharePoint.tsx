@@ -39,7 +39,7 @@ export default function SharePoint({ locationId, locationName }: Props) {
   };
 
   return (
-    <div className="mt-3 border-t border-line pt-3">
+    <div>
       <p className="text-xs font-bold tracking-wide text-brand-dark uppercase">
         Compartir solo este lugar
       </p>

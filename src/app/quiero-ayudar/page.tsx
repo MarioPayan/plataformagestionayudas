@@ -1,6 +1,7 @@
 import HelpFlow from "@/components/flows/HelpFlow";
 import { getLocationDetail, getLocationPins } from "@/lib/aggregate";
 import { getSessionUser } from "@/lib/auth";
+import { storageConfigured } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function HelpPage({
     <HelpFlow
       pins={pins}
       isLoggedIn={Boolean(user)}
+      storageReady={storageConfigured()}
       initialLocationId={shared?.id ?? null}
       initialDetail={shared}
     />

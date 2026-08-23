@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import EvidenceUploader from "@/components/EvidenceUploader";
 import Modal from "@/components/Modal";
 import { CATALOG, OTHER_KEY, UNITS, displayItem, unitLabel } from "@/lib/catalog";
 import { MAX_COMMENTS, MAX_NOTE, MAX_TALLY_ROWS } from "@/lib/payload";
-import type { ItemSummary } from "@/lib/aggregate";
+import type { EvidenceItem, ItemSummary } from "@/lib/aggregate";
 
 type Row = {
   key: string;
@@ -18,6 +19,8 @@ type Row = {
   obtained: string;
   delivered: string;
   note: string;
+  /** Lo que escribió quien pidió la ayuda. Se muestra, no se edita. */
+  descriptions: string[];
 };
 
 function toRow(item: ItemSummary): Row {
@@ -31,6 +34,7 @@ function toRow(item: ItemSummary): Row {
     obtained: String(item.obtained),
     delivered: String(item.delivered),
     note: item.note ?? "",
+    descriptions: item.descriptions,
   };
 }
 
@@ -45,6 +49,7 @@ function emptyRow(): Row {
     obtained: "0",
     delivered: "0",
     note: "",
+    descriptions: [],
   };
 }
 
@@ -102,6 +107,8 @@ type Props = {
   locationName: string;
   items: ItemSummary[];
   initialComments: string | null;
+  evidence: EvidenceItem[];
+  storageReady: boolean;
   code: string;
   onCancel: () => void;
 };
@@ -111,6 +118,8 @@ export default function UpdateAidTable({
   locationName,
   items,
   initialComments,
+  evidence,
+  storageReady,
   code,
   onCancel,
 }: Props) {
@@ -264,6 +273,11 @@ export default function UpdateAidTable({
                     <span>
                       <span className="block font-semibold text-brand-dark">{info.label}</span>
                       <span className="block text-xs text-muted">{unitLabel(row.unit)}</span>
+                      {row.descriptions.length > 0 && (
+                        <span className="mt-1 block text-xs text-muted italic">
+                          “{row.descriptions[0]}”
+                        </span>
+                      )}
                     </span>
                   </div>
                 )}
@@ -359,6 +373,13 @@ export default function UpdateAidTable({
           {comments.length}/{MAX_COMMENTS}
         </p>
       </div>
+
+      <EvidenceUploader
+        locationId={locationId}
+        code={code}
+        initialEvidence={evidence}
+        storageReady={storageReady}
+      />
 
       {error && (
         <p
