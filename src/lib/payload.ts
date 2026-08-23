@@ -134,6 +134,7 @@ export function parseCoordinates(lat: unknown, lng: unknown): { lat: number; lng
 
 export const MAX_TALLY_ROWS = 60;
 export const MAX_NOTE = 500;
+export const MAX_COMMENTS = 2000;
 export const MAX_QUANTITY = 1_000_000;
 
 export type ParsedTallyRow = {
@@ -207,16 +208,12 @@ export function parseTallyRows(raw: unknown): ParsedTallyRow[] {
       throw new ValidationError(`Fila ${row}: selecciona la unidad (Unidades o Kilogramos).`);
     }
 
+    // Las tres cantidades son independientes a propósito: en la práctica se
+    // consigue más de lo necesitado y se entrega más de lo conseguido. Quien
+    // actualiza explica el porqué en la descripción.
     const needed = parseCount(data.needed, "¿Qué se necesita?", row);
     const obtained = parseCount(data.obtained, "¿Qué se ha conseguido?", row);
     const delivered = parseCount(data.delivered, "¿Qué se ha entregado?", row);
-
-    if (delivered > obtained) {
-      throw new ValidationError(
-        `Fila ${row}: no puedes entregar más de lo conseguido. ` +
-          `Escribiste ${delivered} entregado y ${obtained} conseguido.`,
-      );
-    }
 
     const note = String(data.note ?? "").trim();
     if (note.length > MAX_NOTE) {
@@ -253,4 +250,15 @@ export function parseTallyRows(raw: unknown): ParsedTallyRow[] {
   });
 
   return rows;
+}
+
+/** Comentarios generales del punto (opcionales). */
+export function parseComments(raw: unknown): string | null {
+  const text = String(raw ?? "").trim();
+  if (text.length > MAX_COMMENTS) {
+    throw new ValidationError(
+      `Los comentarios admiten máximo ${MAX_COMMENTS} caracteres; escribiste ${text.length}.`,
+    );
+  }
+  return text || null;
 }

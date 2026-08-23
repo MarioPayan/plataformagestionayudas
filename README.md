@@ -69,6 +69,7 @@ Location (pin en el mapa)
 │     obtained   ¿Qué se ha conseguido?
 │     delivered  ¿Qué se ha entregado?
 │     note       Descripción de lo conseguido/entregado (tooltip)
+│   + comments   Comentarios generales de la entrega (en Location)
 │
 ├── AidRequest[]      ← historial del flujo "Necesito ayuda"
 │   ├── type = ARTICULOS → RequestItem[] (suma a `needed` al crearse)
@@ -99,6 +100,19 @@ El código por defecto es `floreceremos` y se cambia con la variable de entorno
 `UPDATE_CODE`. Se comprueba **en el servidor** (`src/lib/updateCode.ts`), tanto
 al abrir la tabla como al guardar, para que no viaje dentro del JavaScript que
 descarga el navegador.
+
+Junto a la tabla se guardan los **comentarios** del punto: lo que aplica a toda
+la entrega (cómo llegó la ayuda, quién la recibió, qué quedó pendiente), a
+diferencia de la descripción de cada artículo. Se muestran a todo el mundo
+debajo de la tabla.
+
+**Las tres cantidades son independientes a propósito.** La plataforma no impide
+que lo conseguido supere lo necesitado, ni que lo entregado supere lo
+conseguido: en una emergencia eso pasa de verdad — llega un camión sin avisar,
+alguien entrega de su propio bolsillo. Quien actualiza explica el porqué en la
+descripción o en los comentarios. Lo único que se sigue validando es que haya
+un artículo elegido, que los números sean enteros positivos y que no se repita
+el mismo artículo con la misma unidad en dos filas.
 
 Al guardar, la tabla enviada reemplaza la del punto dentro de una transacción:
 si algo falla, el punto queda exactamente como estaba y la pantalla dice qué

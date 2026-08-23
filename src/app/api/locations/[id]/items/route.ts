@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getLocationDetail } from "@/lib/aggregate";
-import { ValidationError, parseTallyRows } from "@/lib/payload";
+import { ValidationError, parseComments, parseTallyRows } from "@/lib/payload";
 import { isValidUpdateCode } from "@/lib/updateCode";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +31,11 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     const rows = parseTallyRows(body.rows);
+    const comments = parseComments(body.comments);
 
     await prisma.$transaction(async (tx) => {
+      await tx.location.update({ where: { id }, data: { comments } });
+
       const current = await tx.locationItem.findMany({ where: { locationId: id } });
       const keep = new Set(rows.map((row) => `${row.matchKey}|${row.unit}`));
 

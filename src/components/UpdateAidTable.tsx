@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Modal from "@/components/Modal";
 import { CATALOG, OTHER_KEY, UNITS, displayItem, unitLabel } from "@/lib/catalog";
-import { MAX_NOTE, MAX_TALLY_ROWS } from "@/lib/payload";
+import { MAX_COMMENTS, MAX_NOTE, MAX_TALLY_ROWS } from "@/lib/payload";
 import type { ItemSummary } from "@/lib/aggregate";
 
 type Row = {
@@ -73,13 +73,6 @@ function findError(rows: Row[]): string | null {
       }
     }
 
-    if (Number(row.delivered) > Number(row.obtained)) {
-      return (
-        `Fila ${number}: no puedes entregar más de lo conseguido. ` +
-        `Escribiste ${row.delivered} entregado y ${row.obtained} conseguido.`
-      );
-    }
-
     if (row.note.length > MAX_NOTE) {
       return `Fila ${number}: la descripción admite máximo ${MAX_NOTE} caracteres.`;
     }
@@ -108,13 +101,22 @@ type Props = {
   locationId: string;
   locationName: string;
   items: ItemSummary[];
+  initialComments: string | null;
   code: string;
   onCancel: () => void;
 };
 
-export default function UpdateAidTable({ locationId, locationName, items, code, onCancel }: Props) {
+export default function UpdateAidTable({
+  locationId,
+  locationName,
+  items,
+  initialComments,
+  code,
+  onCancel,
+}: Props) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(items.map(toRow));
+  const [comments, setComments] = useState(initialComments ?? "");
   const [confirmDelete, setConfirmDelete] = useState<Row | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +144,7 @@ export default function UpdateAidTable({ locationId, locationName, items, code, 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code,
+          comments: comments.trim(),
           rows: rows.map((row) => ({
             itemKey: row.itemKey,
             customName: row.itemKey === OTHER_KEY ? row.customName.trim() : null,
@@ -333,6 +336,28 @@ export default function UpdateAidTable({ locationId, locationName, items, code, 
         <span className="text-xs text-muted">
           {rows.length} de {MAX_TALLY_ROWS} artículos
         </span>
+      </div>
+
+      <div className="card p-4">
+        <label className="field-label" htmlFor="comentarios-entrega">
+          Comentarios
+        </label>
+        <p className="mb-2 text-xs text-muted">
+          Lo que aplica a toda la entrega en este lugar: cómo llegó la ayuda, quién la recibió,
+          qué quedó pendiente. Las notas de cada artículo van en su propia fila.
+        </p>
+        <textarea
+          id="comentarios-entrega"
+          className="field min-h-[96px] resize-y"
+          rows={4}
+          maxLength={MAX_COMMENTS}
+          placeholder="Ej. La entrega se hizo el 20 de agosto con apoyo de la Defensa Civil. Falta llegar a las tres familias de la parte alta."
+          value={comments}
+          onChange={(event) => setComments(event.target.value)}
+        />
+        <p className="mt-1 text-right text-[11px] text-muted">
+          {comments.length}/{MAX_COMMENTS}
+        </p>
       </div>
 
       {error && (

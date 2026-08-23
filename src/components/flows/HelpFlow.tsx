@@ -142,6 +142,7 @@ export default function HelpFlow({
           locationId={detail.id}
           locationName={detail.name}
           items={detail.items}
+          initialComments={detail.comments}
           code={code}
           onCancel={() => {
             setStage("browse");
@@ -509,6 +510,15 @@ function ItemsNeedsList({ detail, onStart }: { detail: LocationDetail; onStart: 
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {detail.comments && (
+        <div className="card border-brand-yellow/50 p-4">
+          <p className="text-xs font-bold tracking-wide text-brand-dark uppercase">
+            💬 Comentarios sobre la entrega
+          </p>
+          <p className="mt-1.5 text-sm whitespace-pre-wrap text-muted">{detail.comments}</p>
         </div>
       )}
 

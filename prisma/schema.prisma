@@ -26,6 +26,9 @@ model Location {
   reference String?
   /// Nombre y teléfono de quien recibe las ayudas en este punto.
   contactInfo String?
+  /// Comentarios generales sobre la entrega en este punto. A diferencia de la
+  /// descripción de cada artículo, aquí va lo que aplica a todo el lugar.
+  comments String?
   lat         Float
   lng         Float
   createdAt   DateTime  @default(now())

@@ -36,6 +36,8 @@ export type LocationDetail = {
   name: string;
   reference: string | null;
   contactInfo: string | null;
+  /** Comentarios generales sobre la entrega en este punto. */
+  comments: string | null;
   lat: number;
   lng: number;
   updatedAt: string | null;
@@ -116,6 +118,7 @@ export async function getLocationDetail(locationId: string): Promise<LocationDet
     name: location.name,
     reference: location.reference,
     contactInfo: location.contactInfo,
+    comments: location.comments,
     lat: location.lat,
     lng: location.lng,
     updatedAt: location.updatedAt?.toISOString() ?? null,
