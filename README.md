@@ -157,11 +157,18 @@ La clave `service_role` da acceso total al proyecto: va solo en el servidor,
 nunca en el navegador ni en el repositorio. Mientras no esté configurada, la
 plataforma funciona igual y la sección de evidencias avisa que falta ese paso.
 
-**Si una subida falla**, el mensaje dice el motivo concreto (clave equivocada,
-URL del pooler en vez de la del proyecto, bucket con otro nombre, archivo
-demasiado grande) y aparece el botón *Revisar la configuración del
-almacenamiento*, que comprueba variables, bucket, visibilidad y permiso de
-subida, y muestra qué falta.
+`SUPABASE_URL` admite la dirección con o sin rutas de API pegadas al final
+(`.../rest/v1`, `.../auth/v1`): se queda solo con el dominio del proyecto.
+
+**Si una subida falla**, en pantalla aparece un mensaje corriente —quien está
+subiendo una foto no puede resolver un problema de configuración— y el motivo
+técnico queda en el registro del servidor (en Vercel, *Logs*). Para revisar la
+configuración sin leer registros existe `POST /api/almacenamiento` con
+`{"code": "<código de actualización>"}`: responde con una lista de qué está
+bien y qué falta (variables, bucket, si es público, permiso de subida).
+
+Las evidencias se **descargan y eliminan** solo desde la tabla de actualizar,
+que ya está detrás del código. En el mapa se ven, nada más.
 
 ## Estructura
 

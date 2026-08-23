@@ -40,7 +40,11 @@ export async function DELETE(
   } catch (error) {
     console.error("DELETE /api/locations/[id]/evidence/[evidenceId]", error);
     return NextResponse.json(
-      { error: "No pudimos eliminar la evidencia. Intenta de nuevo." },
+      {
+        error:
+          "No pudimos eliminar el archivo en este momento. Vuelve a intentarlo; " +
+          "si sigue pasando, avísale al equipo que coordina la plataforma.",
+      },
       { status: 500 },
     );
   }

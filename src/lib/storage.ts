@@ -83,7 +83,10 @@ function readConfig(): Config {
     );
   }
 
-  return { url, key };
+  // Solo interesa el dominio del proyecto. Supabase muestra la dirección en
+  // varios lugares y a veces se copia con la ruta de una API pegada al final
+  // (.../rest/v1, .../auth/v1); dejarla ahí produce rutas inválidas al subir.
+  return { url: parsed.origin, key };
 }
 
 export function storageConfigured(): boolean {

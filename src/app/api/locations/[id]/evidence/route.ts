@@ -12,6 +12,15 @@ import { StorageError, createUploadTicket, publicUrl } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Lo que se muestra cuando falla algo del sistema. Quien actualiza las ayudas
+ * no puede hacer nada con un mensaje técnico, así que ese detalle se guarda en
+ * el registro del servidor y aquí va algo que sí le sirve.
+ */
+const FALLO_DEL_SISTEMA =
+  "No pudimos guardar el archivo en este momento. Vuelve a intentarlo; " +
+  "si sigue pasando, avísale al equipo que coordina la plataforma.";
+
 function denied(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
 }
@@ -60,17 +69,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     return NextResponse.json({ ...ticket, kind });
   } catch (error) {
-    // El motivo real se le muestra a quien actualiza: esta pantalla ya está
-    // detrás del código, y sin el motivo no hay forma de arreglar nada.
+    // Los problemas de configuración no son culpa de quien está subiendo la
+    // foto ni algo que pueda resolver: el detalle queda en el registro del
+    // servidor y en pantalla va un mensaje corriente.
     if (error instanceof StorageError) {
       console.error("Almacenamiento de evidencias:", error.message, error.detail ?? "");
-      return denied(error.message, 503);
+    } else {
+      console.error("POST /api/locations/[id]/evidence", error);
     }
-    console.error("POST /api/locations/[id]/evidence", error);
-    return denied(
-      `No pudimos preparar la subida: ${error instanceof Error ? error.message : "error desconocido"}`,
-      500,
-    );
+    return denied(FALLO_DEL_SISTEMA, 503);
   }
 }
 
@@ -113,6 +120,6 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     });
   } catch (error) {
     console.error("PUT /api/locations/[id]/evidence", error);
-    return denied("No pudimos guardar la evidencia. Intenta de nuevo.", 500);
+    return denied(FALLO_DEL_SISTEMA, 500);
   }
 }

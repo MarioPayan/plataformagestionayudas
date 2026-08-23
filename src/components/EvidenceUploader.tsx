@@ -66,29 +66,7 @@ export default function EvidenceUploader({
   const [subiendo, setSubiendo] = useState<{ nombre: string; porcentaje: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [porBorrar, setPorBorrar] = useState<EvidenceItem | null>(null);
-  const [revision, setRevision] = useState<
-    { paso: string; ok: boolean; detalle?: string }[] | null
-  >(null);
-  const [revisando, setRevisando] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const revisarConfiguracion = async () => {
-    setRevisando(true);
-    setRevision(null);
-    try {
-      const res = await fetch("/api/almacenamiento", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
-      const data = (await res.json()) as { pasos?: { paso: string; ok: boolean; detalle?: string }[] };
-      setRevision(data.pasos ?? [{ paso: "Revisión", ok: false, detalle: "Sin respuesta." }]);
-    } catch {
-      setRevision([{ paso: "Revisión", ok: false, detalle: "No pudimos hacer la revisión." }]);
-    } finally {
-      setRevisando(false);
-    }
-  };
 
   const disponibles = MAX_EVIDENCE_PER_LOCATION - evidence.length;
 
@@ -211,8 +189,7 @@ export default function EvidenceUploader({
 
       {!storageReady ? (
         <p className="rounded-lg bg-brand-yellow/20 px-3 py-2.5 text-sm text-brand-dark">
-          Para subir evidencias falta configurar el almacenamiento de archivos. Quien administra la
-          plataforma encuentra los pasos en el README.
+          Por ahora no se pueden subir evidencias. Avísale al equipo que coordina la plataforma.
         </p>
       ) : (
         <>
@@ -296,33 +273,9 @@ export default function EvidenceUploader({
       )}
 
       {error && (
-        <div className="mt-3">
-          <p role="alert" className="text-sm font-semibold text-brand-red">
-            {error}
-          </p>
-          <button
-            type="button"
-            className="btn btn-ghost mt-2 !py-1.5 !text-sm"
-            onClick={() => void revisarConfiguracion()}
-            disabled={revisando}
-          >
-            {revisando ? "Revisando…" : "🔎 Revisar la configuración del almacenamiento"}
-          </button>
-        </div>
-      )}
-
-      {revision && (
-        <ul className="mt-3 space-y-1.5 rounded-lg border border-line bg-canvas p-3 text-sm">
-          {revision.map((paso) => (
-            <li key={paso.paso} className="flex gap-2">
-              <span aria-hidden>{paso.ok ? "✅" : "❌"}</span>
-              <span>
-                <span className="font-semibold text-brand-dark">{paso.paso}</span>
-                {paso.detalle && <span className="block text-xs text-muted">{paso.detalle}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <p role="alert" className="mt-3 text-sm font-semibold text-brand-red">
+          {error}
+        </p>
       )}
 
       {porBorrar && (
